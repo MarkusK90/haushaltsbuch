@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Haushaltsbuch</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F5F3EE;
+    --surface: #FFFFFF;
+    --border: #E0DDD6;
+    --text: #1A1916;
+    --muted: #888580;
+    --accent: #2A5C3F;
+    --accent-light: #E8F0EB;
+    --danger: #C0392B;
+    --danger-light: #FDECEA;
+    --warn: #B8860B;
+    --warn-light: #FDF6E3;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--sans); background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; }
+
+  header { background: var(--text); color: #F5F3EE; padding: 1.25rem 1.5rem; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  header h1 { font-family: var(--mono); font-weight: 500; font-size: 1.1rem; letter-spacing: 0.02em; }
+  #month-nav { display: flex; align-items: center; gap: 10px; }
+  #month-nav button { background: rgba(255,255,255,0.12); border: none; color: #F5F3EE; font-family: var(--mono); font-size: 1rem; cursor: pointer; padding: 2px 10px; border-radius: 3px; }
+  #month-nav button:hover { background: rgba(255,255,255,0.22); }
+  #month-label { font-family: var(--mono); font-size: 0.95rem; min-width: 120px; text-align: center; }
+
+  .layout { display: grid; grid-template-columns: 280px 1fr; gap: 0; min-height: calc(100vh - 56px); }
+
+  /* Sidebar */
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 1.25rem; display: flex; flex-direction: column; gap: 1.5rem; }
+  .sidebar h2 { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.5rem; }
+
+  .summary-block { background: var(--bg); border-radius: 6px; padding: 1rem; }
+  .summary-row { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 0; font-size: 13px; }
+  .summary-row.total { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 10px; font-weight: 500; font-size: 14px; }
+  .num { font-family: var(--mono); }
+  .num.pos { color: var(--accent); }
+  .num.neg { color: var(--danger); }
+  .num.warn { color: var(--warn); }
+
+  .sidebar-section { display: flex; flex-direction: column; gap: 0.5rem; }
+  .konto-card { background: var(--bg); border-radius: 6px; padding: 0.75rem; }
+  .konto-label { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-bottom: 4px; }
+  .konto-row { display: flex; justify-content: space-between; font-size: 13px; padding: 2px 0; }
+
+  /* Main */
+  .main { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
+
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 0; }
+  .tab { font-family: var(--mono); font-size: 0.8rem; padding: 0.6rem 1.1rem; cursor: pointer; border-bottom: 2px solid transparent; color: var(--muted); letter-spacing: 0.04em; background: none; border-top: none; border-left: none; border-right: none; }
+  .tab.active { color: var(--text); border-bottom-color: var(--text); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .section-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem; }
+  .section-card h3 { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 1rem; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-align: left; padding: 0 0 0.5rem; border-bottom: 1px solid var(--border); }
+  th.right { text-align: right; }
+  td { padding: 6px 0; font-size: 13px; border-bottom: 1px solid var(--bg); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+
+  input[type=text], input[type=number] {
+    font-family: var(--sans); font-size: 13px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 4px; padding: 4px 8px; color: var(--text); width: 100%;
+  }
+  input[type=number] { font-family: var(--mono); text-align: right; width: 110px; }
+  input:focus { outline: none; border-color: var(--accent); }
+
+  .add-row { display: flex; gap: 8px; margin-top: 0.75rem; align-items: center; }
+  .add-row input[type=text] { flex: 1; }
+  .btn { font-family: var(--mono); font-size: 0.78rem; padding: 5px 12px; border-radius: 4px; cursor: pointer; border: 1px solid var(--border); background: var(--bg); color: var(--text); letter-spacing: 0.03em; }
+  .btn:hover { background: var(--border); }
+  .btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .btn.primary:hover { background: #333; }
+  .btn.danger { color: var(--danger); border-color: transparent; background: none; padding: 4px 6px; font-size: 1rem; }
+  .btn.danger:hover { background: var(--danger-light); }
+
+  .var-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .var-card { background: var(--bg); border-radius: 6px; padding: 0.9rem; display: flex; flex-direction: column; gap: 6px; }
+  .var-card-label { font-size: 12px; color: var(--muted); }
+  .var-card-input-row { display: flex; align-items: center; gap: 6px; }
+  .var-card-input-row span { font-size: 12px; color: var(--muted); }
+  .var-card input[type=number] { width: 100%; }
+  .var-card-actions { display: flex; justify-content: flex-end; }
+
+  .konto-select { font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; color: var(--muted); cursor: pointer; }
+
+  .badge { font-family: var(--mono); font-size: 10px; padding: 2px 6px; border-radius: 3px; letter-spacing: 0.04em; }
+  .badge.haus { background: var(--accent-light); color: var(--accent); }
+  .badge.alltag { background: var(--warn-light); color: var(--warn); }
+  .badge.persoenlich { background: #EEF0F8; color: #3A4A9A; }
+
+  .savings-big { text-align: center; padding: 2rem; }
+  .savings-big .label { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.5rem; }
+  .savings-big .amount { font-family: var(--mono); font-size: 3rem; font-weight: 500; }
+
+  select { font-family: var(--sans); font-size: 13px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; color: var(--text); }
+
+  @media (max-width: 680px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Haushaltsbuch</h1>
+  <div id="month-nav">
+    <button onclick="changeMonth(-1)">‹</button>
+    <span id="month-label"></span>
+    <button onclick="changeMonth(1)">›</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div>
+      <h2>Monatsbilanz</h2>
+      <div class="summary-block">
+        <div class="summary-row"><span>Einnahmen gesamt</span><span class="num" id="s-income">—</span></div>
+        <div class="summary-row"><span>Fixkosten</span><span class="num" id="s-fixed">—</span></div>
+        <div class="summary-row"><span>Variable Kosten</span><span class="num" id="s-var">—</span></div>
+        <div class="summary-row total"><span>Übrig</span><span class="num" id="s-left">—</span></div>
+      </div>
+    </div>
+    <div class="sidebar-section">
+      <h2>Nach Konto</h2>
+      <div class="konto-card" id="konto-summary"></div>
+    </div>
+    <div class="sidebar-section">
+      <h2>Haushalt vs. Alltag</h2>
+      <div class="konto-card" id="category-summary"></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('einnahmen')">Einnahmen</button>
+      <button class="tab" onclick="showTab('fixkosten')">Fixkosten</button>
+      <button class="tab" onclick="showTab('variabel')">Variabel</button>
+    </div>
+
+    <!-- EINNAHMEN -->
+    <div class="panel active" id="panel-einnahmen">
+      <div class="section-card">
+        <h3>Gehälter & Transfers</h3>
+        <table>
+          <thead><tr><th>Beschreibung</th><th>Konto</th><th class="right">Betrag</th><th></th></tr></thead>
+          <tbody id="income-rows"></tbody>
+        </table>
+        <div class="add-row">
+          <input type="text" id="new-income-name" placeholder="z.B. Gehalt Markus">
+          <select id="new-income-konto">
+            <option>Konto 1</option><option>Konto 2</option><option>Gemeinschaftskonto</option>
+          </select>
+          <input type="number" id="new-income-amount" placeholder="0" min="0" style="width:110px">
+          <button class="btn primary" onclick="addIncome()">+ Hinzufügen</button>
+        </div>
+      </div>
+      <div class="section-card">
+        <h3>Transfer aufs Gemeinschaftskonto</h3>
+        <table>
+          <thead><tr><th>Von</th><th class="right">Betrag</th><th></th></tr></thead>
+          <tbody id="transfer-rows"></tbody>
+        </table>
+        <div class="add-row">
+          <input type="text" id="new-transfer-from" placeholder="z.B. Konto Markus">
+          <input type="number" id="new-transfer-amount" placeholder="0" min="0" style="width:110px">
+          <button class="btn primary" onclick="addTransfer()">+ Hinzufügen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FIXKOSTEN -->
+    <div class="panel" id="panel-fixkosten">
+      <div class="section-card">
+        <h3>Fixkosten (monatlich, immer gleich)</h3>
+        <table>
+          <thead><tr><th>Beschreibung</th><th>Kategorie</th><th>Konto</th><th class="right">Betrag</th><th></th></tr></thead>
+          <tbody id="fixed-rows"></tbody>
+        </table>
+        <div class="add-row">
+          <input type="text" id="new-fixed-name" placeholder="z.B. Kreditrate">
+          <select id="new-fixed-cat">
+            <option value="haus">Haus</option>
+            <option value="alltag">Alltag</option>
+            <option value="persoenlich">Persönlich</option>
+          </select>
+          <select id="new-fixed-konto">
+            <option>Konto 1</option><option>Konto 2</option><option>Gemeinschaftskonto</option>
+          </select>
+          <input type="number" id="new-fixed-amount" placeholder="0" min="0" style="width:110px">
+          <button class="btn primary" onclick="addFixed()">+ Hinzufügen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VARIABEL -->
+    <div class="panel" id="panel-variabel">
+      <div class="section-card">
+        <h3>Variable Kategorien verwalten</h3>
+        <div class="add-row" style="margin-bottom:1rem">
+          <input type="text" id="new-varcat-name" placeholder="z.B. Lebensmittel">
+          <select id="new-varcat-cat">
+            <option value="alltag">Alltag</option>
+            <option value="haus">Haus</option>
+            <option value="persoenlich">Persönlich</option>
+          </select>
+          <select id="new-varcat-konto">
+            <option>Konto 1</option><option>Konto 2</option><option>Gemeinschaftskonto</option>
+          </select>
+          <button class="btn primary" onclick="addVarCat()">+ Kategorie</button>
+        </div>
+        <div class="var-grid" id="var-grid"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+const MONTHS = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+let now = new Date();
+let currentYear = now.getFullYear();
+let currentMonth = now.getMonth();
+
+function monthKey() { return `${currentYear}-${String(currentMonth+1).padStart(2,'0')}`; }
+
+function load(key, def) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch { return def; }
+}
+function save(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+
+// Global (not month-specific)
+let income   = load('hb_income', []);
+let transfers= load('hb_transfers', []);
+let fixed    = load('hb_fixed', [
+  {id:uid(),name:'Kreditrate',cat:'haus',konto:'Gemeinschaftskonto',amount:1850},
+  {id:uid(),name:'Erbpacht',cat:'haus',konto:'Gemeinschaftskonto',amount:281},
+  {id:uid(),name:'Strom',cat:'haus',konto:'Gemeinschaftskonto',amount:40},
+  {id:uid(),name:'Nahwärme',cat:'haus',konto:'Gemeinschaftskonto',amount:85},
+  {id:uid(),name:'Internet',cat:'alltag',konto:'Gemeinschaftskonto',amount:40},
+  {id:uid(),name:'Gebäudeversicherung',cat:'haus',konto:'Gemeinschaftskonto',amount:80},
+  {id:uid(),name:'Hausrat / Haftpflicht',cat:'haus',konto:'Gemeinschaftskonto',amount:25},
+  {id:uid(),name:'Grundsteuer',cat:'haus',konto:'Gemeinschaftskonto',amount:80},
+  {id:uid(),name:'Instandhaltungsrücklage',cat:'haus',konto:'Gemeinschaftskonto',amount:60},
+  {id:uid(),name:'Müll (AVR)',cat:'haus',konto:'Gemeinschaftskonto',amount:25},
+]);
+let varCats  = load('hb_varcats', [
+  {id:uid(),name:'Lebensmittel',cat:'alltag',konto:'Gemeinschaftskonto'},
+  {id:uid(),name:'Restaurants / Takeaway',cat:'alltag',konto:'Gemeinschaftskonto'},
+  {id:uid(),name:'Kleidung',cat:'alltag',konto:'Konto 1'},
+  {id:uid(),name:'Freizeit',cat:'alltag',konto:'Konto 1'},
+  {id:uid(),name:'Kind',cat:'alltag',konto:'Gemeinschaftskonto'},
+  {id:uid(),name:'Garten',cat:'haus',konto:'Gemeinschaftskonto'},
+  {id:uid(),name:'Sonstiges',cat:'alltag',konto:'Gemeinschaftskonto'},
+]);
+
+// Month-specific variable values
+function loadVarValues() { return load('hb_var_'+monthKey(), {}); }
+function saveVarValues(v) { save('hb_var_'+monthKey(), v); }
+
+function uid() { return Math.random().toString(36).slice(2,8); }
+
+function fmt(n) { return n.toLocaleString('de-DE', {minimumFractionDigits:0, maximumFractionDigits:0}) + ' €'; }
+function fmtSigned(n) { return (n >= 0 ? '+' : '') + fmt(n); }
+
+// ── Month nav ───────────────────────────────────────────────────────────────
+function changeMonth(d) {
+  currentMonth += d;
+  if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+  if (currentMonth < 0)  { currentMonth = 11; currentYear--; }
+  renderAll();
+}
+function updateMonthLabel() {
+  document.getElementById('month-label').textContent = MONTHS[currentMonth] + ' ' + currentYear;
+}
+
+// ── Tabs ────────────────────────────────────────────────────────────────────
+function showTab(id) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    const ids = ['einnahmen','fixkosten','variabel'];
+    t.classList.toggle('active', ids[i] === id);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+}
+
+// ── Render: Income ──────────────────────────────────────────────────────────
+function renderIncome() {
+  const tb = document.getElementById('income-rows');
+  tb.innerHTML = income.map(r => `
+    <tr>
+      <td><input type="text" value="${r.name}" onchange="income.find(x=>x.id==='${r.id}').name=this.value; saveAll(); updateSummary()"></td>
+      <td><select class="konto-select" onchange="income.find(x=>x.id==='${r.id}').konto=this.value; saveAll(); updateSummary()">
+        ${['Konto 1','Konto 2','Gemeinschaftskonto'].map(k=>`<option${r.konto===k?' selected':''}>${k}</option>`).join('')}
+      </select></td>
+      <td style="text-align:right"><input type="number" value="${r.amount}" style="width:110px" onchange="income.find(x=>x.id==='${r.id}').amount=+this.value; saveAll(); updateSummary()"></td>
+      <td><button class="btn danger" onclick="income=income.filter(x=>x.id!=='${r.id}'); saveAll(); renderAll()">×</button></td>
+    </tr>`).join('');
+}
+function addIncome() {
+  const name = document.getElementById('new-income-name').value.trim();
+  const amount = +document.getElementById('new-income-amount').value;
+  const konto = document.getElementById('new-income-konto').value;
+  if (!name || !amount) return;
+  income.push({id:uid(),name,konto,amount});
+  saveAll(); renderAll();
+  document.getElementById('new-income-name').value='';
+  document.getElementById('new-income-amount').value='';
+}
+
+// ── Render: Transfers ───────────────────────────────────────────────────────
+function renderTransfers() {
+  const tb = document.getElementById('transfer-rows');
+  tb.innerHTML = transfers.map(r => `
+    <tr>
+      <td><input type="text" value="${r.from}" onchange="transfers.find(x=>x.id==='${r.id}').from=this.value; saveAll()"></td>
+      <td style="text-align:right"><input type="number" value="${r.amount}" style="width:110px" onchange="transfers.find(x=>x.id==='${r.id}').amount=+this.value; saveAll(); updateSummary()"></td>
+      <td><button class="btn danger" onclick="transfers=transfers.filter(x=>x.id!=='${r.id}'); saveAll(); renderAll()">×</button></td>
+    </tr>`).join('');
+}
+function addTransfer() {
+  const from = document.getElementById('new-transfer-from').value.trim();
+  const amount = +document.getElementById('new-transfer-amount').value;
+  if (!from || !amount) return;
+  transfers.push({id:uid(),from,amount});
+  saveAll(); renderAll();
+  document.getElementById('new-transfer-from').value='';
+  document.getElementById('new-transfer-amount').value='';
+}
+
+// ── Render: Fixed ───────────────────────────────────────────────────────────
+function badgeHtml(cat) {
+  const labels = {haus:'Haus',alltag:'Alltag',persoenlich:'Persönlich'};
+  return `<span class="badge ${cat}">${labels[cat]||cat}</span>`;
+}
+function renderFixed() {
+  const tb = document.getElementById('fixed-rows');
+  tb.innerHTML = fixed.map(r => `
+    <tr>
+      <td><input type="text" value="${r.name}" onchange="fixed.find(x=>x.id==='${r.id}').name=this.value; saveAll(); updateSummary()"></td>
+      <td>${badgeHtml(r.cat)}</td>
+      <td><select class="konto-select" onchange="fixed.find(x=>x.id==='${r.id}').konto=this.value; saveAll(); updateSummary()">
+        ${['Konto 1','Konto 2','Gemeinschaftskonto'].map(k=>`<option${r.konto===k?' selected':''}>${k}</option>`).join('')}
+      </select></td>
+      <td style="text-align:right"><input type="number" value="${r.amount}" style="width:110px" onchange="fixed.find(x=>x.id==='${r.id}').amount=+this.value; saveAll(); updateSummary()"></td>
+      <td><button class="btn danger" onclick="fixed=fixed.filter(x=>x.id!=='${r.id}'); saveAll(); renderAll()">×</button></td>
+    </tr>`).join('');
+}
+function addFixed() {
+  const name = document.getElementById('new-fixed-name').value.trim();
+  const amount = +document.getElementById('new-fixed-amount').value;
+  const cat = document.getElementById('new-fixed-cat').value;
+  const konto = document.getElementById('new-fixed-konto').value;
+  if (!name || !amount) return;
+  fixed.push({id:uid(),name,cat,konto,amount});
+  saveAll(); renderAll();
+  document.getElementById('new-fixed-name').value='';
+  document.getElementById('new-fixed-amount').value='';
+}
+
+// ── Render: Variable ────────────────────────────────────────────────────────
+function renderVarGrid() {
+  const vals = loadVarValues();
+  const grid = document.getElementById('var-grid');
+  grid.innerHTML = varCats.map(c => {
+    const v = vals[c.id] || 0;
+    return `<div class="var-card">
+      <div class="var-card-label">${c.name}</div>
+      <div style="display:flex;gap:4px;margin-bottom:4px">${badgeHtml(c.cat)} <span style="font-size:11px;color:var(--muted);font-family:var(--mono)">${c.konto}</span></div>
+      <div class="var-card-input-row">
+        <input type="number" value="${v}" min="0" style="width:100%" onchange="setVar('${c.id}',+this.value)">
+        <span>€</span>
+      </div>
+      <div class="var-card-actions"><button class="btn danger" onclick="varCats=varCats.filter(x=>x.id!=='${c.id}'); saveAll(); renderAll()">×</button></div>
+    </div>`;
+  }).join('');
+}
+function setVar(id, val) {
+  const vals = loadVarValues();
+  vals[id] = val;
+  saveVarValues(vals);
+  updateSummary();
+}
+function addVarCat() {
+  const name = document.getElementById('new-varcat-name').value.trim();
+  const cat = document.getElementById('new-varcat-cat').value;
+  const konto = document.getElementById('new-varcat-konto').value;
+  if (!name) return;
+  varCats.push({id:uid(),name,cat,konto});
+  saveAll(); renderAll();
+  document.getElementById('new-varcat-name').value='';
+}
+
+// ── Summary ─────────────────────────────────────────────────────────────────
+function updateSummary() {
+  const totalIncome = income.reduce((a,r)=>a+r.amount,0);
+  const totalFixed  = fixed.reduce((a,r)=>a+r.amount,0);
+  const vals = loadVarValues();
+  const totalVar = varCats.reduce((a,c)=>a+(vals[c.id]||0),0);
+  const left = totalIncome - totalFixed - totalVar;
+
+  document.getElementById('s-income').textContent = fmt(totalIncome);
+  document.getElementById('s-fixed').textContent  = '− ' + fmt(totalFixed);
+  document.getElementById('s-var').textContent    = '− ' + fmt(totalVar);
+  const el = document.getElementById('s-left');
+  el.textContent = fmtSigned(left);
+  el.className = 'num ' + (left > 0 ? 'pos' : left < 0 ? 'neg' : '');
+
+  // Konto breakdown
+  const konten = ['Konto 1','Konto 2','Gemeinschaftskonto'];
+  const kontoIn  = {};
+  const kontoOut = {};
+  konten.forEach(k => { kontoIn[k]=0; kontoOut[k]=0; });
+  income.forEach(r => { if (kontoIn[r.konto]!==undefined) kontoIn[r.konto]+=r.amount; });
+  fixed.forEach(r => { if (kontoOut[r.konto]!==undefined) kontoOut[r.konto]+=r.amount; });
+  varCats.forEach(c => { if (kontoOut[c.konto]!==undefined) kontoOut[c.konto]+=(vals[c.id]||0); });
+
+  document.getElementById('konto-summary').innerHTML = konten.map(k => {
+    const net = kontoIn[k] - kontoOut[k];
+    return `<div class="konto-row"><span style="font-size:12px;color:var(--muted)">${k}</span><span class="num ${net>=0?'pos':'neg'}" style="font-size:13px">${fmt(net)}</span></div>`;
+  }).join('');
+
+  // Category breakdown
+  const catTotals = {haus:0, alltag:0, persoenlich:0};
+  fixed.forEach(r => { if(catTotals[r.cat]!==undefined) catTotals[r.cat]+=r.amount; });
+  varCats.forEach(c => { if(catTotals[c.cat]!==undefined) catTotals[c.cat]+=(vals[c.id]||0); });
+  const catLabels = {haus:'Haus',alltag:'Alltag',persoenlich:'Persönlich'};
+  document.getElementById('category-summary').innerHTML = Object.entries(catTotals).map(([k,v])=>
+    `<div class="konto-row"><span class="badge ${k}">${catLabels[k]}</span><span class="num" style="font-size:13px">${fmt(v)}</span></div>`
+  ).join('');
+}
+
+// ── Persistence ─────────────────────────────────────────────────────────────
+function saveAll() {
+  save('hb_income', income);
+  save('hb_transfers', transfers);
+  save('hb_fixed', fixed);
+  save('hb_varcats', varCats);
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+function renderAll() {
+  updateMonthLabel();
+  renderIncome();
+  renderTransfers();
+  renderFixed();
+  renderVarGrid();
+  updateSummary();
+}
+renderAll();
+</script>
+</body>
+</html>
